@@ -41,6 +41,17 @@ server:
   mqtt_signature_key: null
   # UDP网关配置
   udp_gateway: null
+
+# Badge 智慧工牌业务数据库（MySQL）
+database:
+  enabled: false
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: ""
+  database: badge_cloud
+  charset: utf8mb4
+
 log:
   # 设置控制台输出的日志格式，时间、日志级别、标签、消息
   log_format: "<green>{time:YYMMDD HH:mm:ss}</green>[{version}_{selected_module}][<light-blue>{extra[tag]}</light-blue>]-<level>{level}</level>-<light-green>{message}</light-green>"

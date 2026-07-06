@@ -228,6 +228,8 @@ class ConnectionHandler:
             )
 
             self.device_id = self.headers.get("device-id", None)
+            if self.device_id:
+                asyncio.create_task(self._register_device_in_db())
 
             # 认证通过,继续处理
             self.websocket = ws
@@ -347,6 +349,25 @@ class ConnectionHandler:
             from core.handle.receiveAudioHandle import check_bind_device
 
             asyncio.create_task(check_bind_device(self))
+
+    async def _register_device_in_db(self):
+        """WebSocket 连接时按 device-id 注册/更新 devices 表。"""
+        try:
+            await self.loop.run_in_executor(
+                self.executor, self._sync_register_device_in_db
+            )
+        except Exception as e:
+            self.logger.bind(tag=TAG).error(f"设备数据库注册失败: {e}")
+
+    def _sync_register_device_in_db(self):
+        from services.device_service import DeviceService
+
+        DeviceService(self.config).get_or_create_by_sn(self.device_id)
+
+    def _sync_handle_badge_todo_update(self, payload: Dict[str, Any]) -> None:
+        from services.todo_service import TodoService
+
+        TodoService(self.config).handle_update(self.device_id, payload)
 
     async def _route_message(self, message):
         """消息路由"""
@@ -1034,6 +1055,8 @@ class ConnectionHandler:
                 self.dialogue.put(Message(role="assistant", content=full_response))
                 try:
                     data = json.loads(full_response.strip())
+                    if data.get("type") == "todo_update":
+                        self._sync_handle_badge_todo_update(data)
                     payload = json.dumps(data, ensure_ascii=False)
                 except (json.JSONDecodeError, ValueError):
                     payload = json.dumps({"type": "llm", "text": full_response}, ensure_ascii=False)

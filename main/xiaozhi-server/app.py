@@ -47,6 +47,16 @@ async def main():
     check_ffmpeg_installed()
     config = load_config()
 
+    from database.mysql import init_database, is_database_enabled
+
+    if is_database_enabled(config):
+        if init_database(config):
+            logger.bind(tag=TAG).info("Badge MySQL 数据库初始化完成")
+        else:
+            logger.bind(tag=TAG).warning(
+                "Badge MySQL 未就绪，设备注册将跳过，请检查 database 配置"
+            )
+
     # auth_key优先级：配置文件server.auth_key > manager-api.secret > 自动生成
     # auth_key用于jwt认证，比如视觉分析接口的jwt认证、ota接口的token生成与websocket认证
     # 获取配置文件中的auth_key
