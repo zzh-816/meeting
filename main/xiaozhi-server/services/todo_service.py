@@ -1,7 +1,8 @@
-"""Todo CRUD for Badge Cloud. Agent list_index maps to visible todo order on device."""
+"""Todo CRUD for Badge Cloud. list_index maps to today's visible todos on device."""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 from config.logger import setup_logging
@@ -28,15 +29,22 @@ class TodoService:
             return None
         return int(device["id"])
 
+    @staticmethod
+    def _today() -> str:
+        return date.today().isoformat()
+
     def _fetch_visible(
-        self, cursor, device_id: int
+        self, cursor, device_id: int, todo_date: Optional[str] = None
     ) -> List[Dict[str, Any]]:
-        """Pending + completed todos (deleted excluded), device list order."""
+        """Today's pending + completed todos (deleted excluded), ordered by id."""
+        if todo_date is None:
+            todo_date = self._today()
         cursor.execute(
             "SELECT id, content, date, time, status FROM todos "
-            "WHERE device_id = %s AND status IN ('pending', 'completed') "
-            "ORDER BY created_at ASC, id ASC",
-            (device_id,),
+            "WHERE device_id = %s AND date = %s "
+            "AND status IN ('pending', 'completed') "
+            "ORDER BY id ASC",
+            (device_id, todo_date),
         )
         return list(cursor.fetchall())
 
@@ -120,7 +128,8 @@ class TodoService:
                     )
 
         logger.bind(tag=TAG).info(
-            f"完成待办: device_id={device_id} list_index={list_index} todo_id={todo_id}"
+            f"完成待办: date={self._today()} device_id={device_id} "
+            f"list_index={list_index} todo_id={todo_id}"
         )
 
     def _handle_delete(self, device_id: int, payload: Dict[str, Any]) -> None:
@@ -144,5 +153,6 @@ class TodoService:
                 )
 
         logger.bind(tag=TAG).info(
-            f"删除待办: device_id={device_id} list_index={list_index} todo_id={todo_id}"
+            f"删除待办: date={self._today()} device_id={device_id} "
+            f"list_index={list_index} todo_id={todo_id}"
         )
